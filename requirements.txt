@@ -1,0 +1,4 @@
+# Filled in incrementally as we build each piece. Kept minimal for now so
+# nothing here presupposes an agent framework we haven't settled on yet.
+python-dotenv==1.2.2
+supabase==2.31.0
