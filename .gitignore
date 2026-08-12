@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+.env
+.venv/
+venv/
+
+logs/*.log
+logs/*.jsonl
+
+reports/*.json
+
+.DS_Store

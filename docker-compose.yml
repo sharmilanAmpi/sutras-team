@@ -1,0 +1,22 @@
+services:
+  agents:
+    build:
+      context: .
+    container_name: sutras_team_agents
+    env_file:
+      - .env
+    environment:
+      # Inside the container the sibling sutras checkout is always at
+      # /sutras, regardless of where it lives on the host — overrides
+      # whatever SUTRAS_REPO_PATH is set to in .env.
+      SUTRAS_REPO_PATH: /sutras
+    volumes:
+      - .:/app
+      - ../sutras:/sutras:ro
+      - ./logs:/app/logs
+    networks:
+      - sutras-team
+
+networks:
+  sutras-team:
+    driver: bridge
