@@ -83,20 +83,25 @@ def run(
 
     findings = state.get("findings") or []
     quality = state.get("quality") or {}
+    # Best-effort — safe to read even mid-run (a timed-out worker thread
+    # may still be updating it), see src/agents/usage.py.
+    usage = agent.usage()
+
+    cost_note = f"(~${usage['cost_usd']:.4f}, {usage['total_tokens']} tokens)"
 
     summary: str
     if timed_out:
         summary = (
             f"L1-QA timed out after {max_execution_seconds:.0f}s "
             f"(in-flight phase: {in_flight or 'unknown'}); "
-            f"{len(findings)} finding(s) captured before cutoff."
+            f"{len(findings)} finding(s) captured before cutoff {cost_note}."
         )
     elif "exc" in error:
-        summary = f"L1-QA errored: {error['exc']!r}"
+        summary = f"L1-QA errored: {error['exc']!r} {cost_note}"
     else:
         summary = (
             f"L1-QA found {len(findings)} finding(s); "
-            f"quality {quality.get('quality_score')}/10."
+            f"quality {quality.get('quality_score')}/10 {cost_note}."
         )
 
     return {
@@ -113,5 +118,6 @@ def run(
         "execution_phase": state.get("execution"),
         "findings": findings,
         "quality_assessment": quality,
+        "usage": usage,
         "summary": summary,
     }

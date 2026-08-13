@@ -21,6 +21,7 @@ from src.agents.schemas import (
     PlanOutput,
     QualityOutput,
 )
+from src.agents.usage import UsageTracker
 
 BACKSTORY = (
     "A meticulous QA engineer testing Sutras, a personal knowledge-base "
@@ -73,8 +74,18 @@ class QAAgent(Role):
         # it). Haiku 4.5 doesn't hit this, and matches L1's "cheap,
         # daily" intent anyway.
         self._llm = LLM(model="anthropic/claude-haiku-4-5-20251001", api_key=api_key)
+        # One tracker for the whole run: install_litellm() is a global
+        # hook (covers every crewai Task/Crew this agent kicks off below),
+        # and the same instance goes to the browser tool so its separate
+        # langchain_anthropic calls (browser_use's own step-by-step
+        # reasoning) land in the same totals — see src/agents/usage.py.
+        self._usage = UsageTracker()
+        self._usage.install_litellm()
         self._browser_tool = build_browser_tool(
-            model="claude-haiku-4-5-20251001", api_key=api_key, max_steps=20
+            model="claude-haiku-4-5-20251001",
+            api_key=api_key,
+            max_steps=20,
+            usage_tracker=self._usage,
         )
         self._agent = Agent(
             role="QA Engineer (L1 — core paths)",
@@ -199,3 +210,10 @@ class QAAgent(Role):
     def close(self) -> None:
         """Tear down the shared browser session. Call once, after a run finishes."""
         self._browser_tool.close()
+
+    def usage(self) -> dict:
+        """Best-effort token/cost totals across every phase run so far —
+        safe to call anytime, including mid-run after a timeout abandons
+        this agent (see src/agents/usage.py for what's tracked and why
+        it's best-effort, not authoritative)."""
+        return self._usage.snapshot()

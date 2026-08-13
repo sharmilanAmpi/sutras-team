@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
+from typing import Any
 
 from browser_use import Agent as BrowserUseAgent
 from browser_use.browser.browser import Browser, BrowserConfig
@@ -44,6 +45,10 @@ class BrowserTool(BaseTool):
     max_steps: int = 20
     api_key: str = ""
     headless: bool = True
+    # UsageTracker, if given — see src/agents/usage.py. Untyped (Any) since
+    # it's not a pydantic model and BaseTool doesn't need to validate it,
+    # just hold a reference.
+    usage_tracker: Any = None
 
     # A fresh Browser (via asyncio.run) per call tears down the event loop
     # and drops cookies/session between steps of the same execute() task —
@@ -75,7 +80,8 @@ class BrowserTool(BaseTool):
         if self._context is None:
             self._browser = Browser(config=BrowserConfig(headless=self.headless))
             self._context = await self._browser.new_context()
-        llm = ChatAnthropic(model=self.model, api_key=self.api_key)
+        callbacks = [self.usage_tracker.langchain_callback()] if self.usage_tracker else []
+        llm = ChatAnthropic(model=self.model, api_key=self.api_key, callbacks=callbacks)
         agent = BrowserUseAgent(
             task=f"Starting at {start_url}. {task}",
             llm=llm,
@@ -105,6 +111,17 @@ class BrowserTool(BaseTool):
 
 
 def build_browser_tool(
-    *, model: str, api_key: str, max_steps: int = 20, headless: bool = True
+    *,
+    model: str,
+    api_key: str,
+    max_steps: int = 20,
+    headless: bool = True,
+    usage_tracker: Any = None,
 ) -> BrowserTool:
-    return BrowserTool(model=model, api_key=api_key, max_steps=max_steps, headless=headless)
+    return BrowserTool(
+        model=model,
+        api_key=api_key,
+        max_steps=max_steps,
+        headless=headless,
+        usage_tracker=usage_tracker,
+    )
