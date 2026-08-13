@@ -13,24 +13,36 @@ Unlike E2E tests or traditional QA, this system runs **continuously**, **shows r
 
 ## Quick Start
 
-**Status**: structural skeleton only — see `src/agents/`. Only the QA
-role exists so far (at all three levels), it isn't implemented yet, and
-only local is wired. Real User/Lead/Marketing/Architect/Security/PM and
-Supabase-backed storage are future work; for now a run is meant to
-produce a local JSON file under `reports/`.
+**Status**: L1's QA role is implemented and runs end-to-end — a
+LangGraph agent (`langgraph.prebuilt.create_react_agent`) drives a real
+Chromium browser (via `browser_use`) against your local sutras
+instance, plans/executes/reports findings/self-assesses, and writes a
+JSON report. L2/L3 and the other roles (Real User/Lead/Marketing/
+Architect/Security/PM) are still stubs — see `src/agents/`. Only local
+env is wired; Supabase-backed storage is future work.
 
 ```bash
 # 1. Configure
 cp .env.example .env
-# fill in ANTHROPIC_API_KEY and your local sutras test account
+# Fill in ANTHROPIC_API_KEY and your local sutras test account.
+# Also worth reviewing:
+#   - L1_MAX_EXECUTION_SECONDS — hard wall-clock cap per run; the
+#     in-flight phase is abandoned and a partial report written if hit
+#   - config/level_1/qa_scope.yaml — the required scenarios L1 must
+#     explicitly plan around (edit this file to add/remove scope, no
+#     prompt/code changes needed)
+#   - LANGCHAIN_TRACING_V2 / LANGCHAIN_API_KEY — optional, gives a full
+#     call-by-call trace in LangSmith (smith.langchain.com), including
+#     calls the report's own usage estimate can't see (see below)
 
 # 2. Build the image (Docker-based, see Dockerfile/docker-compose.yml)
 make build
 
-# 3. Run L1 against your local sutras instance (once implemented)
+# 3. Run L1 against your local sutras instance
 docker compose run --rm agents python -m scripts.run_level --level 1 --env local
 
-# 4. View results
+# 4. View results — each report includes findings, a self-assessed
+# quality score, and a best-effort token/cost usage estimate
 cat reports/*.json
 ```
 

@@ -1,4 +1,4 @@
-"""A CrewAI Tool that lets QAAgent actually use the app in a real
+"""A LangChain Tool that lets QAAgent actually use the app in a real
 browser during execute() — Chromium via Playwright, with an LLM (not a
 fixed script) deciding each click/type. This is what makes it "real QA"
 rather than an API smoke test: it sees the frontend the way a person
@@ -14,13 +14,12 @@ from __future__ import annotations
 
 import asyncio
 import threading
-from typing import Any
 
 from browser_use import Agent as BrowserUseAgent
 from browser_use.browser.browser import Browser, BrowserConfig
 from browser_use.browser.context import BrowserContext
-from crewai.tools import BaseTool
 from langchain_anthropic import ChatAnthropic
+from langchain_core.tools import BaseTool
 from pydantic import BaseModel, Field, PrivateAttr
 
 
@@ -45,10 +44,6 @@ class BrowserTool(BaseTool):
     max_steps: int = 20
     api_key: str = ""
     headless: bool = True
-    # UsageTracker, if given — see src/agents/usage.py. Untyped (Any) since
-    # it's not a pydantic model and BaseTool doesn't need to validate it,
-    # just hold a reference.
-    usage_tracker: Any = None
 
     # A fresh Browser (via asyncio.run) per call tears down the event loop
     # and drops cookies/session between steps of the same execute() task —
@@ -80,8 +75,7 @@ class BrowserTool(BaseTool):
         if self._context is None:
             self._browser = Browser(config=BrowserConfig(headless=self.headless))
             self._context = await self._browser.new_context()
-        callbacks = [self.usage_tracker.langchain_callback()] if self.usage_tracker else []
-        llm = ChatAnthropic(model=self.model, api_key=self.api_key, callbacks=callbacks)
+        llm = ChatAnthropic(model=self.model, api_key=self.api_key)
         agent = BrowserUseAgent(
             task=f"Starting at {start_url}. {task}",
             llm=llm,
@@ -111,17 +105,6 @@ class BrowserTool(BaseTool):
 
 
 def build_browser_tool(
-    *,
-    model: str,
-    api_key: str,
-    max_steps: int = 20,
-    headless: bool = True,
-    usage_tracker: Any = None,
+    *, model: str, api_key: str, max_steps: int = 20, headless: bool = True
 ) -> BrowserTool:
-    return BrowserTool(
-        model=model,
-        api_key=api_key,
-        max_steps=max_steps,
-        headless=headless,
-        usage_tracker=usage_tracker,
-    )
+    return BrowserTool(model=model, api_key=api_key, max_steps=max_steps, headless=headless)

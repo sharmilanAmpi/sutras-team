@@ -2,6 +2,14 @@
 
 This document explains how to adjust the system based on results.
 
+**Implementation status**: most of this document describes the target
+design (per-environment YAML config, scheduling, notifications, etc.)
+and isn't built yet — only L1's QA role exists. Two knobs below **are**
+real today, marked "✅ Implemented (L1)" with the actual mechanism
+(env vars / a config file), not the YAML shown in this doc's original
+sketch: **Knob 3 (Scope)** and **Knob 6 (Time Budgets)**. Everything
+else in this document is still roadmap.
+
 ---
 
 ## Core Configuration
@@ -194,7 +202,17 @@ Daily:
 
 **What**: What each agent tests (breadth and depth)
 
-**QA L1 Scope**:
+> **✅ Implemented (L1)**: for real, this is `config/level_1/
+> qa_scope.yaml` — a flat list of required scenarios (`id` +
+> `description`), not the per-feature `happy_path_only`/`skip` flags
+> sketched below. `src/agents/level_1/scope.py` loads it and folds it
+> into the QA agent's planning prompt (see `src/agents/level_1/qa.py`),
+> so the agent's plan explicitly covers whatever's currently listed.
+> Add/remove a scenario by editing the YAML file — no prompt or code
+> changes needed. Current L1 scenarios: `signin`, `onboarding`,
+> `axiom_create_with_tag`, `axiom_ai_processing`.
+
+**QA L1 Scope** (aspirational shape, not the real file):
 
 ```yaml
 qa_l1:
@@ -365,7 +383,18 @@ Legit findings being filtered?
 
 **What**: How long agents have to run
 
-**How to adjust**:
+> **✅ Implemented (L1)**: for real, this is a hard wall-clock cutoff,
+> not a soft budget — `L1_MAX_EXECUTION_SECONDS` (falling back to
+> `MAX_EXECUTION_SECONDS`) in `.env`, read by `scripts/run_level.py`
+> and enforced in `src/agents/level_1/runner.py`. If it's hit mid-run,
+> whatever phase is in-flight is abandoned and a partial report is
+> written (`timed_out: true`, see `docs/sample_outputs.md`) rather than
+> the run continuing indefinitely. `L2_MAX_EXECUTION_SECONDS`/
+> `L3_MAX_EXECUTION_SECONDS` are already reserved in `.env.example` for
+> when those levels exist. There's no separate YAML config file for
+> this (unlike the aspirational shape below) — it's plain env vars.
+
+**How to adjust** (aspirational shape, not the real mechanism):
 
 ```yaml
 timeouts:
