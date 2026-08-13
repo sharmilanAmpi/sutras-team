@@ -13,13 +13,16 @@ Unlike E2E tests or traditional QA, this system runs **continuously**, **shows r
 
 ## Quick Start
 
-**Status**: L1's QA role is implemented and runs end-to-end — a
-LangGraph agent (`langgraph.prebuilt.create_react_agent`) drives a real
-Chromium browser (via `browser_use`) against your local sutras
-instance, plans/executes/reports findings/self-assesses, and writes a
-JSON report. L2/L3 and the other roles (Real User/Lead/Marketing/
-Architect/Security/PM) are still stubs — see `src/agents/`. Only local
-env is wired; Supabase-backed storage is future work.
+**Status**: The QA role is implemented and runs end-to-end at all three
+levels — a LangGraph agent (`langgraph.prebuilt.create_react_agent`)
+drives a real Chromium browser (via `browser_use`) against your local
+sutras instance, plans/executes/reports findings/self-assesses, and
+writes a JSON report. L1 covers core paths (Haiku), L2 covers edge
+cases/loopholes (Sonnet), L3 covers security-relevant behavior plus a
+comprehensive sweep and adds a go/no-go recommendation (Sonnet). The
+other roles (Real User/Lead/Marketing/Architect/Security/PM) are still
+stubs — see `src/agents/`. Only local env is wired; Supabase-backed
+storage is future work.
 
 ```bash
 # 1. Configure

@@ -1,0 +1,55 @@
+# Required scenarios QA L3 must explicitly plan for and cover this run.
+# Edit this list to change scope — no prompt/code changes needed.
+#
+# L3's brief (per src/agents/level_3/qa.py) is security-relevant behavior
+# plus a final comprehensive sweep — on-demand, pre-release. It does not
+# re-plan L1/L2's individual scenarios; the last entry below explicitly
+# folds those in as a combined regression pass. Scope is bounded by what
+# a browser-driving agent can actually observe through the UI (no raw
+# HTTP crafting, no network-level scanning) — not a substitute for a
+# real penetration test.
+scenarios:
+  - id: xss_stored_input
+    description: >-
+      Enter script/HTML-like content (e.g. "<script>alert(1)</script>")
+      into an axiom's title, content, and a tag name; verify it's
+      escaped and rendered as literal text when viewed, never executed
+      or used to break the page.
+
+  - id: auth_session_invalidation
+    description: >-
+      Sign out, then use the browser back button and also navigate
+      directly to a URL that requires auth; verify you're redirected to
+      sign-in rather than seeing cached authenticated content.
+
+  - id: idor_resource_id_tampering
+    description: >-
+      If any axiom/resource URL exposes an ID, try modifying it to a
+      nearby or guessed ID; verify you get a clear authorization error
+      rather than viewing or editing a resource that isn't yours.
+
+  - id: error_message_information_leakage
+    description: >-
+      Trigger error states (invalid input, a non-existent resource, a
+      failed request) and check whether the error shown exposes a stack
+      trace, internal file path, server/framework version, or other
+      implementation detail instead of a clean user-facing message.
+
+  - id: login_rate_limiting
+    description: >-
+      Attempt several rapid failed sign-ins with the wrong password;
+      verify the app throttles, delays, or locks out repeated failures
+      rather than allowing unlimited attempts.
+
+  - id: password_field_hygiene
+    description: >-
+      Verify the password field masks input by default and the value
+      isn't leaked elsewhere (page title, URL, visible page attributes).
+
+  - id: comprehensive_core_and_edge_sweep
+    description: >-
+      A final combined pass covering L1's core paths (signin,
+      onboarding, axiom create+tag, AI processing) and L2's edge cases
+      (empty input, edit/delete, duplicate/removed tags, search edge
+      cases) in one run. Any unresolved gap found here is a release
+      blocker for the go/no-go recommendation, not a low-priority note.
