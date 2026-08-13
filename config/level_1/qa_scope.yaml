@@ -1,0 +1,25 @@
+# Required scenarios QA L1 must explicitly plan for and cover this run.
+# Edit this list to change scope — no prompt/code changes needed.
+# Removing an item (e.g. if onboarding gets dropped from the product)
+# makes the QA agent stop planning around it on the next run instead of
+# flagging its absence as a bug.
+scenarios:
+  - id: signin
+    description: >-
+      Sign in with the existing test account (no signup — see qa.py,
+      signup needs email verification this agent can't complete).
+
+  - id: onboarding
+    description: >-
+      Complete onboarding (if presented) and verify it's actually marked
+      done, not just skipped/dismissed.
+
+  - id: axiom_create_with_tag
+    description: >-
+      Create one axiom and attach at least one tag to it; verify the tag
+      actually saved and shows on the axiom afterward.
+
+  - id: axiom_ai_processing
+    description: >-
+      Confirm the created axiom finishes the AI processing pipeline
+      (correction/simplification) successfully — not just that it saved.
