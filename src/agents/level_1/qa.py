@@ -7,10 +7,13 @@ levels' jobs. Scope per docs/how_it_works.md.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from crewai import Agent, Crew, LLM, Process, Task
 from pydantic import BaseModel
 
 from src.agents.level_1.browser_tool import build_browser_tool
+from src.agents.level_1.scope import DEFAULT_SCOPE_PATH, format_scenarios, load_scenarios
 from src.agents.role import Role
 from src.agents.schemas import (
     ExecutionOutput,
@@ -21,28 +24,49 @@ from src.agents.schemas import (
 
 BACKSTORY = (
     "A meticulous QA engineer testing Sutras, a personal knowledge-base "
-    "app for micro-learning. Focused on core paths only today — signup, "
-    "logging one real learned-today entry (an 'axiom'), and finding it "
-    "again via search. Reports plainly what broke and why it matters; "
-    "doesn't pad findings to seem thorough."
+    "app for micro-learning. Sutras already has an automated e2e suite "
+    "(Playwright) that mechanically checks these paths pass or fail — "
+    "that ground is already covered and re-proving it adds nothing. "
+    "This role's value is the layer e2e can't provide: a QA/human read "
+    "on top of pass/fail — is the primary action actually easy to "
+    "notice, do labels/confirmations/empty states make sense to a "
+    "first-time user, would a real person understand what just "
+    "happened after each step. Signup is out of scope (it requires "
+    "email verification this agent can't complete). Reports plainly "
+    "what broke, what's confusing, or what doesn't make sense; doesn't "
+    "pad findings to seem thorough."
 )
 
 GOAL = (
-    "Confirm the core loop works: a user can sign in (or sign up), "
-    "create one axiom (up to 500 characters, an actual explained fact, "
-    "not just a topic label), and find it again by searching. Flag "
-    "anything broken or erroring. Skip everything not in that loop."
+    "Confirm the core loop holds up to a QA/UX read, not just a "
+    "pass/fail check the e2e suite already does: sign in with an "
+    "existing account and explicitly cover this run's required "
+    "scenarios (given to you in the planning step, and configurable "
+    "independently of this prompt — plan around whatever's listed "
+    "there, not what used to be there). For each, judge not just 'did "
+    "it technically work' but 'would a real user find this clear, "
+    "visible, and sensible.' Flag anything broken, confusing, or "
+    "erroring. Skip everything not in scope."
 )
 
 
 class QAAgent(Role):
     """L1 QA, driving a real browser via CrewAI + browser-use."""
 
-    def __init__(self, *, base_url: str, test_email: str, test_password: str, api_key: str):
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        test_email: str,
+        test_password: str,
+        api_key: str,
+        scope_path: Path = DEFAULT_SCOPE_PATH,
+    ):
         self._base_url = base_url
         self._test_email = test_email
         self._test_password = test_password
         self._api_key = api_key
+        self._scenarios_text = format_scenarios(load_scenarios(scope_path))
         # claude-sonnet-5 rejects CrewAI's ReAct-loop retry pattern (a
         # trailing assistant-role "try again" message — Anthropic calls
         # this "assistant message prefill" and claude-sonnet-5 disallows
@@ -76,16 +100,22 @@ class QAAgent(Role):
 
     def plan(self) -> dict:
         description = (
-            f"You're about to QA-test Sutras at {self._base_url}, core paths "
-            "only. Before touching anything, write your plan: the ordered "
-            "steps you'll take (sign in/up, create one axiom, search for "
-            "it), the resources available to you (a real browser, a test "
-            "account), what you're explicitly NOT testing today (edge "
-            "cases, tags/topics/skills management, admin/curator flows, "
-            "waiting for the async AI correction pipeline to finish, "
-            "security, performance tuning), and your success criteria "
-            "(can sign in, can create an axiom, can find it via search, "
-            "no errors along the way)."
+            f"You're about to QA-test Sutras at {self._base_url}, core "
+            "paths only. Before touching anything, write your plan.\n\n"
+            "Your plan MUST explicitly cover each of these required "
+            "scenarios (this list is configured independently of this "
+            "prompt and may change run to run — plan only around what's "
+            "listed here, right now):\n"
+            f"{self._scenarios_text}\n\n"
+            "Ordered steps you'll take to cover them; the resources "
+            "available to you (a real browser, an existing test "
+            "account); what you're explicitly NOT testing today (signup "
+            "— it requires email verification you can't complete, so "
+            "it's out of scope, not a failure to report — edge cases, "
+            "tags/topics/skills management beyond what's listed above, "
+            "admin/curator flows, security, performance tuning); and "
+            "your success criteria, one per required scenario plus 'no "
+            "errors along the way.'"
         )
         result = self._run_task(
             description=description,
@@ -99,9 +129,18 @@ class QAAgent(Role):
             f"Carry out this plan against {self._base_url} using the "
             f"browse_the_app tool:\n{plan}\n\n"
             f"Sign in with email={self._test_email!r} and password="
-            f"{self._test_password!r} if an account already exists; if "
-            "not, sign up with that same email/password. As you go, keep "
-            "a decision log: what you decided to do, why, and what "
+            f"{self._test_password!r} — this account already exists, so "
+            "only sign in with it. Do NOT attempt to sign up a new "
+            "account: signup requires email verification you have no way "
+            "to complete, so it will only get you stuck. If these "
+            "credentials are rejected, stop and report that as a "
+            "finding rather than trying to sign up instead. The "
+            "browse_the_app tool keeps your session (cookies, current "
+            "page) between calls within this task — once signed in, "
+            "later calls continue from where the last one left off, so "
+            "don't re-navigate to the start URL or sign in again unless "
+            "you have evidence the session was actually lost. As you go, "
+            "keep a decision log: what you decided to do, why, and what "
             "happened as a result. End with a plain-English summary of "
             "what actually occurred."
         )
@@ -114,14 +153,25 @@ class QAAgent(Role):
 
     def findings(self, execution: dict) -> list[dict]:
         description = (
-            "Based on this execution log and summary, report findings — "
-            f"anything broken, erroring, or unexpected:\n{execution}\n\n"
+            "Based on this execution log and summary, report findings:\n"
+            f"{execution}\n\n"
+            "Two kinds are in scope. (1) Anything broken, erroring, or "
+            "unexpected — hard failures. (2) A QA/UX read the e2e suite "
+            "can't give: was the primary action (e.g. an 'Add axiom' "
+            "button) actually easy to notice, not just technically "
+            "clickable? Did labels, confirmations, and empty/error "
+            "states make sense to a first-time user? Did each required "
+            "scenario's outcome make sense, or did it just 'technically "
+            "work' in a way that would confuse a real person? Use "
+            "category 'ux' for the second kind — don't skip it just "
+            "because nothing errored.\n\n"
             "For each: title, category (bug/performance/ux/"
             "incomplete_feature), severity (critical/high/medium/low), "
             "description, what you actually observed, impact, your "
             "reasoning for the severity, concrete reproduction steps, a "
             "suggested next step, and your confidence (0-1). It's fine to "
-            "report zero findings if the core loop genuinely worked."
+            "report zero findings if the core loop genuinely worked and "
+            "held up to a QA read."
         )
         result = self._run_task(
             description=description,
@@ -145,3 +195,7 @@ class QAAgent(Role):
             output_model=QualityOutput,
         )
         return result.model_dump()
+
+    def close(self) -> None:
+        """Tear down the shared browser session. Call once, after a run finishes."""
+        self._browser_tool.close()

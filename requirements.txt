@@ -5,3 +5,4 @@ crewai==0.83.0
 browser-use==0.1.40
 playwright>=1.49.0
 langchain-anthropic==0.3.3
+pyyaml==6.0.3  # already pulled in transitively by crewai; pinned since scope.py imports it directly
