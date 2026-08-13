@@ -2,10 +2,7 @@
 
 **Continuous autonomous product feedback through multiple AI perspectives.**
 
-A **level-based multi-agent system** that runs LLM agents at different frequencies to audit your product from three angles:
-1. **Real User perspective** - Fresh eyes catching UX friction
-2. **QA perspective** - Finding edge cases and loopholes
-3. **Leadership perspective** - Prioritizing what matters
+A **level-based multi-agent system** that runs LLM agents to audit your product from multiple angles — QA, a fresh-eyes real user, prioritization, and more — at increasing depth depending on how much confidence you need.
 
 Unlike E2E tests or traditional QA, this system runs **continuously**, **shows reasoning**, and **accumulates insights** over time.
 
@@ -57,7 +54,6 @@ cat reports/*.json
 - ✅ Runs multiple AI perspectives simultaneously
 - ✅ Logs every decision with reasoning
 - ✅ Measures quality and cost of findings
-- ✅ Adjusts frequency/models based on ROI
 - ✅ Works locally and in production
 
 **NOT:**
@@ -88,29 +84,6 @@ Manual QA catches discovery but is:
 
 ---
 
-## Architecture at a Glance
-
-```
-Level 1 (Daily)          Level 2 (Weekly)        Level 3 (On Demand)
-────────────────         ──────────────          ──────────────────
-Fast & Cheap             Moderate Depth          Deep & Thorough
-
-QA (core paths)          QA (all + loopholes)    QA (security)
-Real User                Lead (architecture)     Architect
-PM (prioritize)          Marketing (UX/copy)     Security (pentest)
-                         PM (prioritize)
-
-Output: Top 5 today      Output: Top 5 week      Output: Go/No-go
-Cost: $0.75/day          Cost: $1.80/week        Cost: $2.25/run
-
-E.g., catch:             E.g., find:             E.g., validate:
-- Signup broken          - Feature X incomplete  - No vulns
-- API timeout            - Race condition        - Scalable to 10K users
-- Obvious errors         - UX confusion          - Security compliant
-```
-
----
-
 ## How It Works
 
 1. **Planning Phase**
@@ -131,210 +104,82 @@ E.g., catch:             E.g., find:             E.g., validate:
 
 4. **Quality Scoring**
    - Each agent rates its own quality (0-10)
-   - System validates reasoning
-   - Tracks cost per finding
-
-5. **Aggregation**
-   - Level report: Top N findings + metrics
-   - Token usage per agent
-   - Cost and quality per level
-   - Recommendations for next run
-
-6. **Optimization**
-   - Weekly review of trends
-   - Adjust frequency based on findings
-   - Switch models based on quality/cost
-   - Update scopes based on ROI
+   - Helps you filter low-quality runs
 
 ---
 
-## Why This Works
+## Levels: escalating depth, not a fixed schedule
 
-### **Agents Are Good At...**
+Three levels, each auditing more of the product than the last. How
+often each one actually runs is a deployment decision (see
+`docs/knobs.md`), not something the system fixes for you — the point
+of separate levels is that a quick daily pass and a thorough
+pre-release pass have different jobs, not that they run on a specific
+clock. Cost and time are tracked closely per run though, so the numbers
+below are real, worth knowing, and easy to change (they're config, not
+hardcoded).
 
-1. **Perspective-Taking**
-   - Real User sees "I don't understand what this does"
-   - QA sees "This edge case breaks"
-   - Lead sees "This won't scale"
-   - **Together**: Comprehensive view
+**Level 1 — fast and cheap.** Core paths only: can you sign in, create
+something, find it again. Runs on Haiku, capped at 5 minutes
+wall-clock (`L1_MAX_EXECUTION_SECONDS`). A typical run is a few cents —
+e.g. ~15K tokens ≈ $0.03 at Haiku's rates.
+_E.g.: "Signup button broken on Safari" → fix before business hours._
 
-2. **Reasoning**
-   - Can explain WHY they found something
-   - Can show their decision-making process
-   - Humans understand the thinking, not just output
+**Level 2 — moderate depth.** Everything L1 covers, plus edge cases,
+boundary conditions, and "can do X but not Y" loopholes. Runs on
+Sonnet — deeper reasoning for judgment calls like "does this asymmetry
+actually matter" — capped at 15 minutes. Costs more per run than L1
+(stronger model, more ground covered): roughly tens of cents for a
+~45K-token run.
+_E.g.: "User can add a topic but can't edit it" → incomplete feature._
 
-3. **Continuous Operation**
-   - E2E tests: Run on-demand or on commit
-   - Agents: Can run every day, every week, on-demand
-   - More continuous feedback = more insight
+**Level 3 — deep and thorough.** Security-relevant behavior (input
+sanitization, session/auth boundaries, authorization) plus a full
+regression sweep combining L1 and L2's scope, ending in a go/no-go call
+for release. Also Sonnet, capped at 20 minutes — the broadest scope of
+the three, so the highest per-run cost: roughly $0.50 for a
+~75K-token run.
+_E.g.: "Auth token stored insecurely" → compliance issue, blocks release._
 
-4. **Cheap Iteration**
-   - Cheap models (Haiku) for quick passes
-   - Expensive models (Opus) for deep validation
-   - Cost ~$7-10/week for continuous monitoring
-   - Cost of one QA engineer per month: $5-10K
-
----
-
-## Levels Explained
-
-### **Level 1 - Daily Audit** (Fast & Cheap)
-- **Frequency**: Every day at 9am
-- **Cost**: ~$0.75/day
-- **Time**: ~6 minutes
-- **Purpose**: Catch obvious blockers and regressions
-- **Agents**: QA (core paths), Real User, PM
-- **Output**: Top 5 issues + recommendations
-
-**Example findings**:
-- "Signup button broken on Safari" → Fix before business hours
-- "Search doesn't work after new topic" → Regression, investigate
-- "API timing out" → Performance issue, scale down
-
-### **Level 2 - Weekly Deep Dive** (Moderate Depth)
-- **Frequency**: Every Wednesday at 2pm
-- **Cost**: ~$1.80/week
-- **Time**: ~27 minutes
-- **Purpose**: Find edge cases, design issues, incomplete features
-- **Agents**: QA (all features + edge cases), Lead, Marketing, PM
-- **Output**: Top 5 issues + architectural insights
-
-**Example findings**:
-- "User can add topic but can't edit" → Incomplete feature
-- "Two users editing same axiom overwrite each other" → Data corruption
-- "Onboarding is unclear for new users" → UX debt
-- "Database queries aren't optimized" → Tech debt
-
-### **Level 3 - Pre-Release Deep Dive** (Deep & Thorough)
-- **Frequency**: On demand, before major releases
-- **Cost**: ~$2.25/run
-- **Time**: ~55 minutes
-- **Purpose**: Comprehensive validation before launch
-- **Agents**: QA (security), Architect, Security
-- **Output**: All critical issues + go/no-go recommendation
-
-**Example findings**:
-- "XSS vulnerability in topic description" → Security fix required
-- "System breaks at 1000 concurrent users" → Infrastructure issue
-- "Auth token stored insecurely" → Compliance issue
-- "Architecture not scalable to next 10K users" → Redesign needed
+The token/cost figures above are illustrative, not a price list — actual
+numbers depend on your `qa_scope.yaml` and how much a run finds to
+investigate. Every report includes the real numbers for that run (see
+`src/sutras_team/agents/usage.py`).
 
 ---
 
 ## The Agents
 
-### **QA Agent** (Appears in L1, L2, L3 with different scope)
+Each level runs one or more agent "roles" — LLM agents given a specific
+job and perspective, not just a generic prompt to "test the app." A few
+examples of what that looks like in practice:
 
-**Resources**: Product page + Docs (always consulted to build plan)
+**QA Agent** — the only role implemented today, and the one that
+actually drives a real browser against your app. Its job scales with
+the level it runs at: at L1 it only checks the happy path; at L2 it
+goes looking for edge cases and loopholes; at L3 it adds
+security-relevant checks and a final combined sweep before release.
+Same role, same reasoning style, deliberately narrower or wider scope
+depending on how much confidence you need before it runs.
 
-**L1 Scope**: Core paths only
-- Signup flow (happy path)
-- Create topic (happy path)
-- Search (happy path)
-- ~12-15 minutes
+**Real User Agent** — a different *kind* of perspective, not just a
+different depth. Instead of trying to break anything, it looks at the
+product the way someone opening it for the first time would: is it
+obvious what this does, is the primary action easy to find, does
+onboarding actually explain anything. It's the check that catches a
+feature being "working" and still being confusing.
 
-**L2 Scope**: All features + edge cases + loopholes
-- All features (signup, create, edit, delete, search, etc.)
-- Edge cases (empty states, boundary conditions, concurrent access)
-- Loopholes ("can add but can't edit", race conditions)
-- ~12-15 minutes
+**PM Agent** — doesn't touch the app at all. Its input is every other
+agent's findings from that run, and its job is to turn a pile of
+individual observations into a short, prioritized list: what's
+actually urgent, what's a nice-to-have, what needs a human judgment
+call before anyone acts on it. This is what keeps a multi-agent run
+from just dumping more raw output on you than a human QA report would.
 
-**L3 Scope**: Security + performance + comprehensive
-- Security testing (OWASP Top 10, penetration testing)
-- Load testing (can system handle 10x users?)
-- Comprehensive edge cases
-- ~20 minutes
-
-### **Real User Agent** (L1 only)
-
-**Resources**: Product page only
-
-**Scope**:
-- Fresh eyes on the product
-- "Can I understand what this does?"
-- "Is onboarding clear?"
-- "Are CTAs obvious?"
-
-**Output**:
-- UX friction from new user perspective
-- Messaging clarity issues
-- Missing information
-
-### **Lead Agent** (L2 only)
-
-**Resources**: Product page + Docs + Live app
-
-**Scope**:
-- Architecture review
-- Code quality concerns
-- Tech debt risks
-- Performance bottlenecks
-- Scalability issues
-
-**Output**:
-- Architectural concerns
-- Code organization issues
-- Long-term sustainability risks
-
-### **Marketing Agent** (L2 only)
-
-**Resources**: Product page + Live app
-
-**Scope**:
-- Feature discoverability
-- UX flow clarity
-- Messaging in-app
-- Positioning alignment
-
-**Output**:
-- UX friction in flows
-- Confusing terminology
-- Missing feature indicators
-
-### **Architect Agent** (L3 only)
-
-**Resources**: Product page + Docs + Live app + Architecture docs
-
-**Scope**:
-- System design review
-- Scalability assessment
-- Resilience testing
-- Future-proofing
-
-**Output**:
-- Design limitations
-- Scalability bottlenecks
-- Architectural recommendations
-
-### **Security Agent** (L3 only)
-
-**Resources**: Product page + Docs + Live app
-
-**Scope**:
-- Active vulnerability scanning
-- Penetration testing
-- Dependency vulnerabilities
-- Data privacy compliance
-
-**Output**:
-- Security vulnerabilities
-- Compliance issues
-- Data exposure risks
-
-### **PM Agent** (L1, L2, optional L3)
-
-**Resources**: Findings from other agents
-
-**Scope**:
-- Prioritize findings from other agents
-- Assess impact, effort, value
-- Recommend sprint allocation
-- Identify blockers vs. nice-to-have
-
-**Output**:
-- Prioritized issue list
-- Sprint recommendations
-- Go/no-go decisions (L3 only)
+The rest of the roster (Lead, Marketing, Architect, Security) follows
+the same idea — a distinct perspective, given only the resources
+relevant to its job — but isn't implemented yet; see
+`src/sutras_team/agents/` for what's real today.
 
 ---
 
@@ -373,61 +218,13 @@ Each agent rates itself 0-10:
 
 This helps you filter low-quality runs and understand agent reliability.
 
-### **Cost Efficiency**
-Tracked per agent, per level:
-- Haiku: ~$0.0005 per 1K tokens
-- Sonnet: ~$0.015 per 1K tokens
-- Opus: ~$0.03 per 1K tokens
-
-Example:
-- L1-QA uses Haiku: 15K tokens × $0.000050 = $0.075
-- L2-QA uses Sonnet: 45K tokens × $0.000150 = $0.675
-- L3-QA uses Sonnet: 60K tokens × $0.000150 = $0.900
-
----
-
-## Typical Weekly Rhythm
-
-**Monday**: L1 runs (daily)
-- Catch regressions from weekend
-- Quick 5-minute report
-
-**Tuesday-Thursday**: L1 runs (daily)
-- Monitor for issues
-- Quick daily pulse check
-
-**Wednesday afternoon**: L2 runs (weekly)
-- Deep dive on all features
-- Architectural assessment
-- UX review from multiple angles
-- 30-minute deep report
-
-**Thursday-Friday**: L1 runs (daily)
-- Final check before weekend
-
-**Before big release**: L3 runs (on-demand)
-- Comprehensive security/performance validation
-- Go/no-go decision
-- 1-hour thorough review
-
----
-
-## Integration with Your Workflow
-
-**L1 findings**:
-- Reviewed daily by on-call engineer
-- Urgent (P0) issues fixed same day
-- Queue high-priority items for sprint
-
-**L2 findings**:
-- Reviewed weekly in team meeting
-- Used to inform sprint planning
-- Architecture debt tracked
-
-**L3 findings**:
-- Reviewed before release
-- Blockers must be fixed before go-live
-- Security issues resolved before deployment
+### **Cost Tracking**
+Every report includes a best-effort token/cost estimate per run (see
+`src/sutras_team/agents/usage.py`) — deeper levels use a stronger model
+(Sonnet) and cover more ground, so they cost more per run than L1's
+Haiku-based pass. Treat the number in each report as the source of
+truth rather than a fixed price list here, since it depends on your
+actual scope config and how much a run finds to investigate.
 
 ---
 
@@ -449,32 +246,16 @@ This system:
 
 ---
 
-## Next Steps
-
-1. **Read** `docs/PURPOSE.md` - Why this instead of E2E?
-2. **Read** `docs/HOW_IT_WORKS.md` - How the system actually works
-3. **Review** `docs/OUTPUTS.md` - What the reports look like
-4. **Learn** `docs/KNOBS.md` - How to adjust the system
-5. **Setup** `SETUP.md` - How to install and configure
-6. **Deploy** `docs/DEPLOYMENT.md` - How to run in CI/CD
-
----
-
 ## Quick Links
 
-- **[PURPOSE.md](docs/PURPOSE.md)** - Why you need this
-- **[HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)** - How it works (with diagrams)
-- **[OUTPUTS.md](docs/OUTPUTS.md)** - What reports look like (JSON examples)
-- **[KNOBS.md](docs/KNOBS.md)** - How to tune the system
-- **[SETUP.md](SETUP.md)** - Installation and configuration
-- **[DEPLOYMENT.md](docs/DEPLOYMENT.md)** - Running in CI/CD
+- **[purpose.md](docs/purpose.md)** — Why this instead of just E2E tests
+- **[how_it_works.md](docs/how_it_works.md)** — How it works, with diagrams
+- **[sample_outputs.md](docs/sample_outputs.md)** — What reports look like (JSON examples)
+- **[knobs.md](docs/knobs.md)** — How to tune the system
 
 ---
 
 ## FAQ
-
-**Q: Is this cheaper than hiring a QA engineer?**
-A: Yes. L1 costs $0.75/day. L2 costs $1.80/week. L3 costs $2.25/run. That's ~$15-20/month vs. $5-10K/month for a human.
 
 **Q: Will this replace my E2E tests?**
 A: No. Use both. E2E tests catch regressions in known paths. This catches discovery issues and perspective gaps.
@@ -483,15 +264,15 @@ A: No. Use both. E2E tests catch regressions in known paths. This catches discov
 A: Yes. They can hallucinate. Always have a human review before acting.
 
 **Q: What if my product is too simple?**
-A: L1 might find nothing every day (good sign). L2 will find edge cases. Scale down to weekly L1 + monthly L2.
+A: L1 might find nothing most runs (that's a good sign). L2 will still surface edge cases worth knowing about.
 
 **Q: What if costs are too high?**
-A: Switch to cheaper models (Haiku). Reduce frequency. Narrow scope. Measure cost per finding and optimize.
+A: Switch to cheaper models. Reduce how often a level runs. Narrow scope in its `qa_scope.yaml`. Measure cost per finding (each report includes it) and optimize from there.
 
 ---
 
 ## Support
 
-- **Issues**: Check `docs/KNOBS.md` for common problems
+- **Issues**: Check `docs/knobs.md` for common problems
 - **Questions**: See FAQ above
 - **Bugs**: Report in GitHub issues
