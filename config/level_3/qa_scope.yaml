@@ -1,7 +1,7 @@
 # Required scenarios QA L3 must explicitly plan for and cover this run.
 # Edit this list to change scope — no prompt/code changes needed.
 #
-# L3's brief (per src/agents/level_3/qa.py) is security-relevant behavior
+# L3's brief (per src/sutras_team/agents/level_3/qa.py) is security-relevant behavior
 # plus a final comprehensive sweep — on-demand, pre-release. It does not
 # re-plan L1/L2's individual scenarios; the last entry below explicitly
 # folds those in as a combined regression pass. Scope is bounded by what

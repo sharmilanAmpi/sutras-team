@@ -3,8 +3,8 @@
 This document shows real examples of agent outputs and reports.
 
 **Only the "Single Agent Output (QA L1)" section below reflects what's
-actually implemented and produced today** (see `src/agents/level_1/
-runner.py`, `src/agents/schemas.py`) — it's the literal shape written
+actually implemented and produced today** (see `src/sutras_team/agents/level_1/
+runner.py`, `src/sutras_team/agents/schemas.py`) — it's the literal shape written
 to `reports/level_1-qa-<timestamp>.json` by `scripts/run_level.py`.
 Everything past it (Per-Level Report, Dashboard Report, Configuration
 Output) describes the aggregation-across-agents/levels vision from
@@ -113,7 +113,7 @@ current behavior.
 
 A few things worth calling out about this shape (see `runner.py` for the mechanics):
 - `timed_out`/`error` are always present, even on success (`false`/`null`) — a run that hits `max_execution_seconds` or throws mid-phase writes whatever phases *did* complete rather than nothing, with `planning_phase`/`execution_phase`/`findings`/`quality_assessment` left `null`/empty past the cutoff.
-- `usage` is a best-effort local estimate (see `src/agents/usage.py`) covering only the QA agent's own reasoning calls — not `browser_use`'s internal step-by-step calls inside the `browse_the_app` tool. For the full picture including those, enable LangSmith tracing (`LANGCHAIN_TRACING_V2` in `.env`).
+- `usage` is a best-effort local estimate (see `src/sutras_team/agents/usage.py`) covering only the QA agent's own reasoning calls — not `browser_use`'s internal step-by-step calls inside the `browse_the_app` tool. For the full picture including those, enable LangSmith tracing (`LANGCHAIN_TRACING_V2` in `.env`).
 - The required scenarios referenced in `planning_phase`/`success_criteria` come from `config/level_1/qa_scope.yaml`, not hardcoded prompt text — editing that file changes what a run plans around without touching code.
 
 ---

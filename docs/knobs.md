@@ -205,8 +205,8 @@ Daily:
 > **✅ Implemented (L1)**: for real, this is `config/level_1/
 > qa_scope.yaml` — a flat list of required scenarios (`id` +
 > `description`), not the per-feature `happy_path_only`/`skip` flags
-> sketched below. `src/agents/level_1/scope.py` loads it and folds it
-> into the QA agent's planning prompt (see `src/agents/level_1/qa.py`),
+> sketched below. `src/sutras_team/agents/level_1/scope.py` loads it and folds it
+> into the QA agent's planning prompt (see `src/sutras_team/agents/level_1/qa.py`),
 > so the agent's plan explicitly covers whatever's currently listed.
 > Add/remove a scenario by editing the YAML file — no prompt or code
 > changes needed. Current L1 scenarios: `signin`, `onboarding`,
@@ -386,7 +386,7 @@ Legit findings being filtered?
 > **✅ Implemented (L1)**: for real, this is a hard wall-clock cutoff,
 > not a soft budget — `L1_MAX_EXECUTION_SECONDS` (falling back to
 > `MAX_EXECUTION_SECONDS`) in `.env`, read by `scripts/run_level.py`
-> and enforced in `src/agents/level_1/runner.py`. If it's hit mid-run,
+> and enforced in `src/sutras_team/agents/level_1/runner.py`. If it's hit mid-run,
 > whatever phase is in-flight is abandoned and a partial report is
 > written (`timed_out: true`, see `docs/sample_outputs.md`) rather than
 > the run continuing indefinitely. `L2_MAX_EXECUTION_SECONDS`/

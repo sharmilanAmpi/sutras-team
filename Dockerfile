@@ -7,8 +7,9 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-COPY requirements.txt requirements-dev.txt ./
-RUN pip install --no-cache-dir -r requirements-dev.txt
+COPY pyproject.toml ./
+COPY src/ ./src/
+RUN pip install --no-cache-dir -e ".[dev]"
 
 # --with-deps installs the OS libraries Chromium needs to run headless in
 # a minimal container, not just the browser binary itself.

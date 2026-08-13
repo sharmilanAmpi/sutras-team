@@ -16,16 +16,18 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.prebuilt import create_react_agent
 from pydantic import BaseModel
 
-from src.agents.level_2.browser_tool import build_browser_tool
-from src.agents.level_2.scope import DEFAULT_SCOPE_PATH, format_scenarios, load_scenarios
-from src.agents.role import Role
-from src.agents.schemas import (
+from sutras_team.agents.browser_tool import build_browser_tool
+from sutras_team.agents.role import Role
+from sutras_team.agents.schemas import (
     ExecutionOutput,
     FindingsOutput,
     PlanOutput,
     QualityOutput,
 )
-from src.agents.usage import PRICE_PER_TOKEN, Usage
+from sutras_team.agents.scope import format_scenarios, load_scenarios
+from sutras_team.agents.usage import PRICE_PER_TOKEN, Usage
+
+DEFAULT_SCOPE_PATH = Path(__file__).resolve().parents[4] / "config" / "level_2" / "qa_scope.yaml"
 
 # Sonnet, not Haiku (L1's model) — edge-case/loophole reasoning ("does
 # this asymmetry actually matter, is this boundary condition handled
@@ -207,6 +209,6 @@ class QAAgent(Role):
     def usage(self) -> dict:
         """Best-effort token/cost totals across every phase run so far —
         safe to call anytime, including mid-run after a timeout abandons
-        this agent (see src/agents/usage.py for what's tracked and why
+        this agent (see src/sutras_team/agents/usage.py for what's tracked and why
         it's best-effort, not authoritative)."""
         return self._usage.as_dict()
