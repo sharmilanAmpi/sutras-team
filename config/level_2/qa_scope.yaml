@@ -1,0 +1,71 @@
+# Required scenarios QA L2 must explicitly plan for and cover this run.
+# Edit this list to change scope — no prompt/code changes needed.
+#
+# L2's brief (per src/agents/level_2/qa.py) is broader than L1's: not
+# just "does the core loop work" but "all features + edge cases +
+# loopholes" — nulls, boundary conditions, concurrent access, and
+# 'can do X but not Y' asymmetries. Each entry below is deliberately an
+# edge/boundary variant of something L1 already covers at the happy-path
+# level, not a re-check of the happy path itself.
+scenarios:
+  - id: signin_invalid_credentials
+    description: >-
+      Attempt sign-in with a wrong password and with empty fields; verify
+      each is rejected with a clear error, not a silent failure or a
+      generic crash.
+
+  - id: signin_session_persistence
+    description: >-
+      After signing in, refresh the page (and open the app in a second
+      tab) and verify the session holds — no unexpected sign-out.
+
+  - id: onboarding_dismiss_reentry
+    description: >-
+      Dismiss/skip onboarding if offered, then verify it does not
+      reappear on next navigation — a loophole here is onboarding
+      re-triggering every load instead of respecting "done."
+
+  - id: axiom_empty_or_whitespace
+    description: >-
+      Attempt to create an axiom with empty or whitespace-only content;
+      verify it's rejected with a clear message rather than saving a
+      blank entry.
+
+  - id: axiom_edit
+    description: >-
+      Edit an existing axiom's content and verify the change persists
+      after navigating away and back — "can create but can't edit" is
+      exactly the kind of incomplete-feature loophole in scope here.
+
+  - id: axiom_delete
+    description: >-
+      Delete an axiom and verify it's actually gone — removed from any
+      list/search results, not just hidden from the current view.
+
+  - id: axiom_duplicate_tag
+    description: >-
+      Attach the same tag to an axiom twice (or a tag that already
+      exists); verify no duplicate tag is created and the UI doesn't
+      silently break.
+
+  - id: axiom_tag_removal
+    description: >-
+      Remove a previously attached tag from an axiom and verify it no
+      longer shows on that axiom afterward.
+
+  - id: axiom_ai_processing_failure
+    description: >-
+      Submit content likely to stress the AI correction/simplification
+      pipeline (very long, or unusual/malformed input) and verify a
+      failure surfaces clearly to the user rather than leaving the axiom
+      stuck silently in a pending state.
+
+  - id: search_no_results
+    description: >-
+      Search for a term with no matches; verify a clear empty state
+      instead of an error, infinite spinner, or stale results.
+
+  - id: search_special_characters
+    description: >-
+      Search using special characters/symbols; verify the query is
+      handled gracefully (no crash, no broken results).
