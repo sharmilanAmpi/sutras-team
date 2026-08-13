@@ -9,7 +9,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from crewai import Agent, Crew, LLM, Process, Task
+from langchain_anthropic import ChatAnthropic
+from langchain_core.messages import HumanMessage, SystemMessage
+from langgraph.prebuilt import create_react_agent
 from pydantic import BaseModel
 
 from src.agents.level_1.browser_tool import build_browser_tool
@@ -21,7 +23,7 @@ from src.agents.schemas import (
     PlanOutput,
     QualityOutput,
 )
-from src.agents.usage import UsageTracker
+from src.agents.usage import Usage
 
 BACKSTORY = (
     "A meticulous QA engineer testing Sutras, a personal knowledge-base "
@@ -50,9 +52,14 @@ GOAL = (
     "erroring. Skip everything not in scope."
 )
 
+# The persona/instructions every phase reasons under — a plain
+# SystemMessage carries what a CrewAI Agent used to hold implicitly
+# across all four phase calls.
+SYSTEM_PROMPT = f"{BACKSTORY}\n\n{GOAL}"
+
 
 class QAAgent(Role):
-    """L1 QA, driving a real browser via CrewAI + browser-use."""
+    """L1 QA, driving a real browser via LangGraph + browser-use."""
 
     def __init__(
         self,
@@ -68,46 +75,29 @@ class QAAgent(Role):
         self._test_password = test_password
         self._api_key = api_key
         self._scenarios_text = format_scenarios(load_scenarios(scope_path))
-        # claude-sonnet-5 rejects CrewAI's ReAct-loop retry pattern (a
-        # trailing assistant-role "try again" message — Anthropic calls
-        # this "assistant message prefill" and claude-sonnet-5 disallows
-        # it). Haiku 4.5 doesn't hit this, and matches L1's "cheap,
-        # daily" intent anyway.
-        self._llm = LLM(model="anthropic/claude-haiku-4-5-20251001", api_key=api_key)
-        # One tracker for the whole run: install_litellm() is a global
-        # hook (covers every crewai Task/Crew this agent kicks off below),
-        # and the same instance goes to the browser tool so its separate
-        # langchain_anthropic calls (browser_use's own step-by-step
-        # reasoning) land in the same totals — see src/agents/usage.py.
-        self._usage = UsageTracker()
-        self._usage.install_litellm()
+        self._usage = Usage()
+        self._model = ChatAnthropic(model="claude-haiku-4-5-20251001", api_key=api_key)
         self._browser_tool = build_browser_tool(
-            model="claude-haiku-4-5-20251001",
-            api_key=api_key,
-            max_steps=20,
-            usage_tracker=self._usage,
+            model="claude-haiku-4-5-20251001", api_key=api_key, max_steps=20
         )
-        self._agent = Agent(
-            role="QA Engineer (L1 — core paths)",
-            goal=GOAL,
-            backstory=BACKSTORY,
-            llm=self._llm,
+        # Only execute() needs a tool-calling loop (browse_the_app); plan/
+        # findings/self_assess are single-shot structured reasoning with no
+        # tools, so they call self._model directly — a graph would add
+        # nothing there.
+        self._react_agent = create_react_agent(
+            model=self._model,
             tools=[self._browser_tool],
-            verbose=True,
+            prompt=SYSTEM_PROMPT,
+            response_format=ExecutionOutput,
         )
 
-    def _run_task(
-        self, *, description: str, expected_output: str, output_model: type[BaseModel]
-    ) -> BaseModel:
-        task = Task(
-            description=description,
-            agent=self._agent,
-            expected_output=expected_output,
-            output_pydantic=output_model,
+    def _run_structured(self, *, description: str, output_model: type[BaseModel]) -> BaseModel:
+        messages = [SystemMessage(content=SYSTEM_PROMPT), HumanMessage(content=description)]
+        result = self._model.with_structured_output(output_model, include_raw=True).invoke(
+            messages
         )
-        crew = Crew(agents=[self._agent], tasks=[task], process=Process.sequential, verbose=True)
-        crew.kickoff()
-        return task.output.pydantic
+        self._usage.add(result["raw"])
+        return result["parsed"]
 
     def plan(self) -> dict:
         description = (
@@ -128,11 +118,7 @@ class QAAgent(Role):
             "your success criteria, one per required scenario plus 'no "
             "errors along the way.'"
         )
-        result = self._run_task(
-            description=description,
-            expected_output="A PlanOutput: plan steps, resources, constraints, success criteria.",
-            output_model=PlanOutput,
-        )
+        result = self._run_structured(description=description, output_model=PlanOutput)
         return result.model_dump()
 
     def execute(self, plan: dict) -> dict:
@@ -155,12 +141,18 @@ class QAAgent(Role):
             "happened as a result. End with a plain-English summary of "
             "what actually occurred."
         )
-        result = self._run_task(
-            description=description,
-            expected_output="An ExecutionOutput: decision_log entries plus a summary.",
-            output_model=ExecutionOutput,
+        # recursion_limit bounds how many times this loop can call
+        # browse_the_app (realistically a handful — one per required
+        # scenario), not browser_use's own internal step budget (that's
+        # browse_the_app's own max_steps=20, unrelated). The real safety
+        # backstop against a hung run either way is runner.py's wall-clock
+        # timeout, unaffected by this.
+        result = self._react_agent.invoke(
+            {"messages": [HumanMessage(content=description)]},
+            config={"recursion_limit": 50},
         )
-        return result.model_dump()
+        self._usage.add_all(result["messages"])
+        return result["structured_response"].model_dump()
 
     def findings(self, execution: dict) -> list[dict]:
         description = (
@@ -184,11 +176,7 @@ class QAAgent(Role):
             "report zero findings if the core loop genuinely worked and "
             "held up to a QA read."
         )
-        result = self._run_task(
-            description=description,
-            expected_output="A FindingsOutput: a list of findings (can be empty).",
-            output_model=FindingsOutput,
-        )
+        result = self._run_structured(description=description, output_model=FindingsOutput)
         return [f.model_dump() for f in result.findings]
 
     def self_assess(self, findings: list[dict]) -> dict:
@@ -200,11 +188,7 @@ class QAAgent(Role):
             "improvements_possible noting anything you'd have done "
             "differently with more time or budget."
         )
-        result = self._run_task(
-            description=description,
-            expected_output="A QualityOutput: quality_score, quality_feedback, improvements_possible.",
-            output_model=QualityOutput,
-        )
+        result = self._run_structured(description=description, output_model=QualityOutput)
         return result.model_dump()
 
     def close(self) -> None:
@@ -216,4 +200,4 @@ class QAAgent(Role):
         safe to call anytime, including mid-run after a timeout abandons
         this agent (see src/agents/usage.py for what's tracked and why
         it's best-effort, not authoritative)."""
-        return self._usage.snapshot()
+        return self._usage.as_dict()

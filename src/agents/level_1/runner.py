@@ -15,8 +15,8 @@ from typing import Any
 from src.agents.level_1.qa import QAAgent
 
 # Knob 6 (docs/knobs.md) says qa_l1 gets a time budget but nothing ever
-# enforced one — a hung browser step or a crewai retry loop would run
-# (and burn tokens) indefinitely. Default chosen to comfortably cover a
+# enforced one — a hung browser step or a stuck LLM reasoning loop would
+# run (and burn tokens) indefinitely. Default chosen to comfortably cover a
 # real run (plan + browser-driven execute + findings + self-assess on
 # Haiku) while still capping runaway cost; override via
 # --max-execution-seconds or MAX_EXECUTION_SECONDS.

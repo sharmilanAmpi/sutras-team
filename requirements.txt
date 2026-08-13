@@ -1,9 +1,9 @@
 # Filled in incrementally as we build each piece.
-setuptools<81  # crewai's telemetry module imports pkg_resources, removed in setuptools 81+
 python-dotenv==1.2.2
-crewai==0.83.0
 browser-use==0.1.40
 playwright>=1.49.0
 langchain-anthropic==0.3.3
-pyyaml==6.0.3  # already pulled in transitively by crewai; pinned since scope.py imports it directly
-langchain-core==0.3.86  # already pulled in transitively; pinned since usage.py imports BaseCallbackHandler directly
+pyyaml==6.0.3  # scope.py imports it directly
+langchain-core==0.3.86  # ceiling forced by browser-use's pin on langchain-anthropic==0.3.3, not staleness
+langgraph==1.0.0  # newest release whose langgraph-prebuilt floor still resolves against langchain-core==0.3.86
+langgraph-prebuilt==1.0.1  # pinned explicitly rather than left to resolver backtracking — see langgraph comment above

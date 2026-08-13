@@ -2,172 +2,119 @@
 
 This document shows real examples of agent outputs and reports.
 
+**Only the "Single Agent Output (QA L1)" section below reflects what's
+actually implemented and produced today** (see `src/agents/level_1/
+runner.py`, `src/agents/schemas.py`) — it's the literal shape written
+to `reports/level_1-qa-<timestamp>.json` by `scripts/run_level.py`.
+Everything past it (Per-Level Report, Dashboard Report, Configuration
+Output) describes the aggregation-across-agents/levels vision from
+`purpose.md`/`how_it_works.md`, which isn't built yet — L2/L3 and the
+other roles are still stubs. Treat those sections as roadmap, not
+current behavior.
+
 ---
 
-## Single Agent Output (QA L1)
-
-This is what one agent outputs when it completes:
+## Single Agent Output (QA L1) — what actually gets written today
 
 ```json
 {
-  "run_id": "20260812-L1-QA-001",
-  "timestamp": "2026-08-12T09:00:00Z",
   "level": 1,
-  "agent_name": "qa_l1",
-  "agent_role": "qa",
-  "model_used": "claude-3-5-haiku-20241022",
-  "scope": "core_paths_only",
-  
+  "role": "qa",
+  "target": {
+    "base_url": "http://host.docker.internal:5173",
+    "test_email": "qa-test@example.com"
+  },
+  "started_at": "2026-08-13T04:07:57.730883+00:00",
+  "finished_at": "2026-08-13T04:12:51.792561+00:00",
+  "duration_seconds": 294.1,
+  "max_execution_seconds": 900.0,
+  "timed_out": false,
+  "error": null,
+
   "planning_phase": {
     "plan": [
-      "1. Test signup flow (happy path)",
-      "2. Test create topic (happy path)",
-      "3. Test save/search (happy path)",
-      "4. Note any obvious blockers",
-      "5. Record response times (flag if > 10s)"
+      "Navigate to http://host.docker.internal:5173 and locate the login form",
+      "Sign in with the existing test account, verify successful redirect",
+      "Create one axiom and attach at least one tag before saving",
+      "Verify the axiom's AI processing (correction/simplification) completes",
+      "Search for the axiom by keyword and confirm it's retrievable"
     ],
     "available_resources": [
-      "live_app_test_account",
-      "product_page",
-      "api_docs"
+      "Real Chromium browser via browse_the_app tool, session persists across calls",
+      "Existing test account credentials",
+      "Target URL http://host.docker.internal:5173"
     ],
     "constraints": [
-      "No edge case testing (L2 only)",
-      "No performance tuning (L3 only)",
-      "No security testing (L3 only)",
-      "Core paths only"
+      "Signup testing out of scope (requires email verification the agent can't complete)",
+      "Admin, curator, and security flows out of scope",
+      "Edge cases beyond the configured scenarios out of scope"
     ],
     "success_criteria": [
-      "Can user register? (Yes/No)",
-      "Can user create topic? (Yes/No)",
-      "Can user search? (Yes/No)",
-      "Any 500 errors? (No errors)"
-    ],
-    "estimated_tokens": 15000,
-    "estimated_time_minutes": 3
+      "signin: user logs in with no auth errors",
+      "axiom_create_with_tag: axiom saved with a tag attached, tag persists after reload",
+      "axiom_ai_processing: axiom completes AI processing, not just saves",
+      "no_errors: no console errors, 5xx responses, or unhandled exceptions"
+    ]
   },
-  
+
   "execution_phase": {
-    "start_time": "2026-08-12T09:00:15Z",
     "decision_log": [
       {
-        "timestamp": "2026-08-12T09:00:45Z",
-        "decision": "Start with signup flow",
-        "reasoning": "If signup is broken, everything else is blocked. Test critical path first.",
-        "impact": "Found blocker immediately"
+        "decision": "Signed in with the configured test account",
+        "reasoning": "Required scenario; also the entry point for everything else",
+        "impact": "Reached the dashboard with no auth errors"
       },
       {
-        "timestamp": "2026-08-12T09:01:20Z",
-        "decision": "Test with test account: qa@example.com",
-        "reasoning": "Pre-existing test account already created, faster than new signup",
-        "impact": "Saves time, focuses on app logic not signup infrastructure"
-      },
-      {
-        "timestamp": "2026-08-12T09:01:45Z",
-        "decision": "Try to create new topic",
-        "reasoning": "Core feature, second most critical flow",
-        "impact": "Found issue: Topic creation works but save fails silently"
-      },
-      {
-        "timestamp": "2026-08-12T09:02:10Z",
-        "decision": "Skip edge cases (empty topics, max length, etc)",
-        "reasoning": "L1 is core paths only. Edge cases are L2 job. Saves time.",
-        "impact": "Focused on 3 core flows, didn't waste time on edge cases"
+        "decision": "Created an axiom with one tag attached",
+        "reasoning": "Covers the axiom_create_with_tag required scenario",
+        "impact": "Axiom saved; tag visible on the axiom afterward"
       }
     ],
-    "end_time": "2026-08-12T09:02:30Z",
-    "actual_time_minutes": 2.25,
-    "actual_tokens_used": 13500
+    "summary": "Signed in, created one axiom with a tag, confirmed AI processing completed, and found it again via search — no errors along the way."
   },
-  
+
   "findings": [
     {
-      "id": "L1-QA-001",
-      "category": "bug",
-      "severity": "critical",
-      "title": "Topic save fails silently after create",
-      "description": "User can create a topic, but the save operation fails. No error message shown. Topic appears created in UI but doesn't persist to database.",
-      "observation": "Tested on Firefox + Chrome. Created topic 'Test Topic'. Page shows 'Topic created' but checking dashboard shows it's not there. Network tab shows 500 error on save endpoint but no error shown to user.",
-      "impact": "Users think they created topics but they didn't. Core feature broken. Blocks onboarding.",
-      "reasoning": "This is a blocker. Users can't save their work. Must fix before users see this.",
-      "reproduction_steps": [
-        "1. Login to app",
-        "2. Click 'Create Topic'",
-        "3. Enter 'Test Topic' as name",
-        "4. Click 'Save'",
-        "5. Observe: Message 'Topic created' appears",
-        "6. Refresh page",
-        "7. Topic is gone (wasn't saved)"
-      ],
-      "suggested_next_step": "Check topic save endpoint (backend). Likely returning 500 error. Check auth or database write permissions.",
-      "exists": true,
-      "confidence": 1.0
-    },
-    {
-      "id": "L1-QA-002",
-      "category": "performance",
-      "severity": "high",
-      "title": "Search endpoint takes 8 seconds on initial load",
-      "description": "First search query takes 8 seconds to return. Subsequent searches are instant (probably cached).",
-      "observation": "Tested search functionality. First search for 'learning' took 8 seconds. Second search for 'ai' was instant (<100ms). Network tab shows first request is much larger.",
-      "impact": "Users think app is broken during first search. Bad UX, may abandon.",
-      "reasoning": "8 seconds is too long for user perception. Threshold is ~3 seconds perceived, 10 seconds acceptable max. 8 seconds is in bad zone.",
-      "reproduction_steps": [
-        "1. Go to search page",
-        "2. Type 'learning'",
-        "3. Observe: Results take 8 seconds",
-        "4. Type 'ai' in new search",
-        "5. Observe: Results instant"
-      ],
-      "suggested_next_step": "Profile search endpoint. Likely N+1 query or missing index. Add caching for searches.",
-      "exists": true,
-      "confidence": 0.95
-    },
-    {
-      "id": "L1-QA-003",
+      "title": "No inline way to create a tag while adding an axiom",
       "category": "ux",
-      "severity": "low",
-      "title": "Create button text is ambiguous",
-      "description": "Button says 'Save Topic' but could mean save existing topic or create new one. Users might be confused.",
-      "observation": "On create page, button says 'Save Topic' not 'Create Topic'. In list view, same button says 'Save' for editing. Confusing terminology.",
-      "impact": "Minor UX confusion. Low priority.",
-      "reasoning": "This is a minor UX issue. Not blocking, but could be better. L2 or later.",
+      "severity": "medium",
+      "description": "The axiom creation form's Tags section says 'No tags yet — create one from the Tags page first,' with no way to create a tag without leaving the form.",
+      "observation": "Clicking around for a workaround closed the in-progress axiom form and lost the entered content.",
+      "impact": "A first-time user attaching a tag while creating an axiom loses their work.",
+      "reasoning": "This is a real usability gap the e2e suite's pass/fail checks wouldn't catch — the flow 'works' if you already have a tag, but is a trap otherwise.",
       "reproduction_steps": [
-        "1. Go to create topic page",
-        "2. Observe button says 'Save Topic'",
-        "3. Go to edit existing topic",
-        "4. Button also says 'Save Topic'",
-        "5. Observe: Same label for create and edit is confusing"
+        "1. Open the Add axiom form",
+        "2. Enter axiom content",
+        "3. Try to attach a tag with none existing yet"
       ],
-      "suggested_next_step": "Change create button to 'Create Topic', leave edit as 'Save Topic' or 'Update Topic'.",
-      "exists": true,
-      "confidence": 0.8
+      "suggested_next_step": "Add inline tag creation to the axiom form, or warn before navigating away.",
+      "confidence": 0.9
     }
   ],
-  
-  "summary": "L1-QA found 3 issues: 1 critical (topic save broken), 1 high (slow search), 1 low (UX label). Critical blocker requires immediate attention. Search performance acceptable but slow.",
-  
+
   "quality_assessment": {
-    "quality_score": 8.7,
-    "quality_feedback": "Excellent quality. Found real blockers with reproduction steps. Explained reasoning clearly. Prioritized correctly (critical > high > low). Not a nitpick session.",
-    "improvements_possible": "Could have tested error handling (invalid input) but L1 is core paths only, not edge cases."
+    "quality_score": 8.0,
+    "quality_feedback": "Found one real, well-reasoned UX finding with clear reproduction steps and a sensible severity call.",
+    "improvements_possible": "Could have also checked whether the lost form content is a data-loss pattern elsewhere in the app, not just this form."
   },
-  
-  "recommendations_for_next_run": {
-    "suggested_model": "haiku",
-    "suggested_frequency": "daily",
-    "suggested_scope": "keep_core_paths_only",
-    "reasoning": "Quality is excellent (8.7). Cost is low. Frequency should be daily to catch regressions. Keep current scope (core paths are right for L1)."
+
+  "usage": {
+    "requests": 4,
+    "prompt_tokens": 6200,
+    "completion_tokens": 540,
+    "total_tokens": 6740,
+    "cost_usd": 0.0089,
+    "note": "QAAgent's own reasoning only — browser_use's internal calls inside browse_the_app aren't counted. Enable LangSmith (see .env.example) for the full picture."
   },
-  
-  "tokens": {
-    "estimated": 15000,
-    "actual": 13500,
-    "variance_percent": -10.0,
-    "cost_usd": 0.065
-  }
+
+  "summary": "L1-QA found 1 finding(s); quality 8.0/10 (~$0.0089, 6740 tokens)."
 }
 ```
+
+A few things worth calling out about this shape (see `runner.py` for the mechanics):
+- `timed_out`/`error` are always present, even on success (`false`/`null`) — a run that hits `max_execution_seconds` or throws mid-phase writes whatever phases *did* complete rather than nothing, with `planning_phase`/`execution_phase`/`findings`/`quality_assessment` left `null`/empty past the cutoff.
+- `usage` is a best-effort local estimate (see `src/agents/usage.py`) covering only the QA agent's own reasoning calls — not `browser_use`'s internal step-by-step calls inside the `browse_the_app` tool. For the full picture including those, enable LangSmith tracing (`LANGCHAIN_TRACING_V2` in `.env`).
+- The required scenarios referenced in `planning_phase`/`success_criteria` come from `config/level_1/qa_scope.yaml`, not hardcoded prompt text — editing that file changes what a run plans around without touching code.
 
 ---
 
