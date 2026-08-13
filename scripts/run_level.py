@@ -1,6 +1,6 @@
 """CLI entry point: python -m scripts.run_level --level {1,2,3} --env local
 
-Levels 1-2 / env local are implemented so far. Writes the run's JSON
+Levels 1-3 / env local are implemented so far. Writes the run's JSON
 result under reports/.
 """
 
@@ -53,11 +53,10 @@ def main() -> None:
         from src.agents.level_1.runner import DEFAULT_MAX_EXECUTION_SECONDS, run
     elif args.level == 2:
         from src.agents.level_2.runner import DEFAULT_MAX_EXECUTION_SECONDS, run
+    elif args.level == 3:
+        from src.agents.level_3.runner import DEFAULT_MAX_EXECUTION_SECONDS, run
     else:
-        print(
-            f"error: only --level 1 and --level 2 are implemented so far, got {args.level}",
-            file=sys.stderr,
-        )
+        print(f"error: unsupported level {args.level}", file=sys.stderr)
         sys.exit(1)
 
     max_execution_seconds = args.max_execution_seconds
