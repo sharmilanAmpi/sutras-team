@@ -5,11 +5,10 @@ rather than an API smoke test: it sees the frontend the way a person
 using the UI would, which sutras/e2e's Playwright suite (fixed,
 scripted assertions) is not built to do.
 
-Scoped to level_3, not shared with level_1/level_2 — this project's
-"each level is independent" structure means each level gets its own
-copy rather than importing another level's. Identical to level_1/
-level_2's version; kept as a separate copy so each level can diverge
-later without coordinating changes.
+Shared across all levels — every level's qa.py imports this same
+module. The only per-level knob is `model`, already a constructor
+argument passed in from each qa.py, so there's no level-specific
+behavior to keep separate copies of.
 """
 
 from __future__ import annotations

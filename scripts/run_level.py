@@ -50,11 +50,11 @@ def main() -> None:
         sys.exit(1)
 
     if args.level == 1:
-        from src.agents.level_1.runner import DEFAULT_MAX_EXECUTION_SECONDS, run
+        from sutras_team.agents.level_1.runner import DEFAULT_MAX_EXECUTION_SECONDS, run
     elif args.level == 2:
-        from src.agents.level_2.runner import DEFAULT_MAX_EXECUTION_SECONDS, run
+        from sutras_team.agents.level_2.runner import DEFAULT_MAX_EXECUTION_SECONDS, run
     elif args.level == 3:
-        from src.agents.level_3.runner import DEFAULT_MAX_EXECUTION_SECONDS, run
+        from sutras_team.agents.level_3.runner import DEFAULT_MAX_EXECUTION_SECONDS, run
     else:
         print(f"error: unsupported level {args.level}", file=sys.stderr)
         sys.exit(1)

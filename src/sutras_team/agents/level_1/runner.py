@@ -12,7 +12,7 @@ import time
 from datetime import datetime, timezone
 from typing import Any
 
-from src.agents.level_1.qa import QAAgent
+from sutras_team.agents.level_1.qa import QAAgent
 
 # Knob 6 (docs/knobs.md) says qa_l1 gets a time budget but nothing ever
 # enforced one — a hung browser step or a stuck LLM reasoning loop would
@@ -84,7 +84,7 @@ def run(
     findings = state.get("findings") or []
     quality = state.get("quality") or {}
     # Best-effort — safe to read even mid-run (a timed-out worker thread
-    # may still be updating it), see src/agents/usage.py.
+    # may still be updating it), see src/sutras_team/agents/usage.py.
     usage = agent.usage()
 
     cost_note = f"(~${usage['cost_usd']:.4f}, {usage['total_tokens']} tokens)"

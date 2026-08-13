@@ -1,7 +1,7 @@
 # Required scenarios QA L2 must explicitly plan for and cover this run.
 # Edit this list to change scope — no prompt/code changes needed.
 #
-# L2's brief (per src/agents/level_2/qa.py) is broader than L1's: not
+# L2's brief (per src/sutras_team/agents/level_2/qa.py) is broader than L1's: not
 # just "does the core loop work" but "all features + edge cases +
 # loopholes" — nulls, boundary conditions, concurrent access, and
 # 'can do X but not Y' asymmetries. Each entry below is deliberately an
