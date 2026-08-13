@@ -1,4 +1,7 @@
-# Filled in incrementally as we build each piece. Kept minimal for now so
-# nothing here presupposes an agent framework we haven't settled on yet.
+# Filled in incrementally as we build each piece.
+setuptools<81  # crewai's telemetry module imports pkg_resources, removed in setuptools 81+
 python-dotenv==1.2.2
-supabase==2.31.0
+crewai==0.83.0
+browser-use==0.1.40
+playwright>=1.49.0
+langchain-anthropic==0.3.3

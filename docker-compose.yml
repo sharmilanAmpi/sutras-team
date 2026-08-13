@@ -14,6 +14,10 @@ services:
       - .:/app
       - ../sutras:/sutras:ro
       - ./logs:/app/logs
+    extra_hosts:
+      # host.docker.internal is built into Docker Desktop (Mac/Windows);
+      # this line is what makes it resolve on Linux too.
+      - "host.docker.internal:host-gateway"
     networks:
       - sutras-team
 
